@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Student Score - Presentation Mode</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --bg-body: #000000;
+            --window-bg: #1e1e1e;
+            --sidebar-bg: #252526;
+            --border: #333333;
+            --accent: #0a84ff;
+            --text-main: #ffffff;
+            --text-muted: #858585;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-code: "SF Mono", "Menlo", "Monaco", "Courier New", monospace;
+            --tab-active-bg: #1e1e1e;
+            --tab-inactive-bg: #2d2d2d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-body);
+            font-family: var(--font-ui);
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            color: var(--text-main);
+        }
+
+        /* --- MAIN WINDOW --- */
+        .mac-window {
+            width: 100%;
+            height: 100%;
+            max-width: 1600px;
+            max-height: 1000px;
+            background-color: var(--window-bg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        @media (min-width: 768px) {
+            .mac-window {
+                width: 95vw;
+                height: 90vh;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+            }
+        }
+
+        /* --- TITLE BAR --- */
+        .title-bar {
+            height: 44px;
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .traffic-lights { display: flex; gap: 8px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .red { background: #ff5f56; }
+        .yellow { background: #ffbd2e; }
+        .green { background: #27c93f; }
+
+        .title-text { font-size: 13px; color: #999; font-weight: 500; }
+        
+        .actions { display: flex; gap: 10px; }
+        .btn {
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-pdf { background: rgba(255,255,255,0.1); color: white; }
+        .btn-run { background: #30d158; color: #000; }
+
+        /* --- WORKSPACE LAYOUT --- */
+        .workspace {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        @media (min-width: 768px) { .workspace { flex-direction: row; } }
+
+        /* --- LEFT SIDE: CODE & TABS --- */
+        .editor-pane {
+            flex: 1.4;
+            display: flex;
+            flex-direction: column;
+            background: var(--window-bg);
+            border-right: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        /* TABS NAVIGATION */
+        .tabs-nav {
+            display: flex;
+            background: var(--sidebar-bg);
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+            scrollbar-width: none; /* Hide scrollbar Firefox */
+        }
+        .tabs-nav::-webkit-scrollbar { display: none; } /* Hide scrollbar Chrome */
+
+        .tab-btn {
+            padding: 10px 16px;
+            background: transparent;
+            color: #888;
+            border: none;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            border-right: 1px solid #333;
+            transition: background 0.2s, color 0.2s;
+        }
+        .tab-btn:hover { background: rgba(255,255,255,0.05); color: #ccc; }
+        .tab-btn.active {
+            background: var(--window-bg);
+            color: var(--accent);
+            border-top: 2px solid var(--accent); /* Top highlight */
+        }
+
+        /* TAB CONTENT AREAS */
+        .tab-content {
+            display: none;
+            flex: 1;
+            overflow: auto;
+            position: relative;
+        }
+        .tab-content.active { display: flex; flex-direction: column; }
+
+        /* FULL CODE VIEW */
+        .code-container { flex: 1; display: flex; overflow: auto; }
+        .line-numbers {
+            width: 40px; padding: 15px 5px; text-align: right;
+            color: #5c6370; background: var(--window-bg);
+            font-family: var(--font-code); font-size: 13px;
+            border-right: 1px solid #2c2c2c; flex-shrink: 0;
+        }
+        .line-numbers span { display: block; line-height: 1.5; }
+        pre { margin: 0; flex: 1; }
+        code {
+            font-family: var(--font-code) !important; font-size: 13px !important;
+            line-height: 1.5 !important; background: transparent !important;
+            padding: 15px !important; display: block;
+        }
+
+        /* EXPLANATION VIEW (THE NEW FEATURE) */
+        .explain-list {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .explain-item {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid #333;
+            padding-bottom: 15px;
+        }
+        @media (min-width: 600px) {
+            .explain-item { flex-direction: row; gap: 20px; align-items: flex-start; }
+        }
+        
+        .code-snippet {
+            flex: 1.5;
+            font-family: var(--font-code);
+            font-size: 12px;
+            color: #d4d4d4;
+            background: #282c34;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            overflow-x: auto;
+        }
+        .explanation {
+            flex: 1;
+            font-size: 14px;
+            color: #9cdcfe; /* Light Blue for explanation */
+            line-height: 1.6;
+            margin-top: 5px;
+        }
+        .explanation strong { color: #ce9178; } /* Orange for emphasis */
+
+        /* --- RIGHT SIDE: TERMINAL --- */
+        .terminal-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #121212;
+            font-family: var(--font-code);
+            overflow: hidden;
+            border-top: 1px solid var(--border);
+        }
+        @media (min-width: 768px) { .terminal-pane { border-top: none; } }
+
+        .term-header {
+            padding: 8px 12px; background: #252526; color: #ccc;
+            font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+            border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+        }
+        .term-output {
+            flex: 1; padding: 15px; overflow-y: auto;
+            font-size: 13px; color: #d4d4d4; scroll-behavior: smooth;
+        }
+        .log-line { min-height: 20px; white-space: pre-wrap; margin-bottom: 2px; }
+        
+        .c-cyan { color: #56d6e8; font-weight: bold; }
+        .c-green { color: #a5e075; }
+        .c-yellow { color: #e5c07b; }
+        .c-red { color: #e06c75; }
+
+        .input-area {
+            display: flex; padding: 10px; background: #1a1a1a;
+            border-top: 1px solid var(--border);
+        }
+        .prompt { color: #98c379; margin-right: 8px; font-weight: bold; }
+        #term-input {
+            flex: 1; background: transparent; border: none;
+            color: white; font-family: var(--font-code); font-size: 14px; outline: none;
+        }
+
+        /* HIDDEN PDF */
+        #pdf-container {
+            position: fixed; left: -9999px; top: 0;
+            width: 800px; background: white; color: black;
+            padding: 40px; font-family: var(--font-code);
+        }
+        .pdf-header { border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .pdf-title { font-size: 20px; font-weight: bold; font-family: var(--font-ui); color: #000; }
+        .pdf-code { font-size: 10px; white-space: pre-wrap; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="mac-window">
+        <div class="title-bar">
+            <div class="traffic-lights">
+                <div class="dot red"></div>
+                <div class="dot yellow"></div>
+                <div class="dot green"></div>
+            </div>
+            <div class="title-text">StudentScoreProgram.cs</div>
+            <div class="actions">
+                <button class="btn btn-pdf" onclick="exportPDF()">Export PDF</button>
+                <button class="btn btn-run" onclick="runProgram()">▶ Run</button>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="editor-pane">
+                <div class="tabs-nav">
+                    <button class="tab-btn active" onclick="switchTab('full')">Full Code</button>
+                    <button class="tab-btn" onclick="switchTab('step1')">1. Init & Header</button>
+                    <button class="tab-btn" onclick="switchTab('step2')">2. Input Count</button>
+                    <button class="tab-btn" onclick="switchTab('step3')">3. Input Scores</button>
+                    <button class="tab-btn" onclick="switchTab('step4')">4. Logic & Output</button>
+                </div>
+
+                <div id="tab-full" class="tab-content active">
+                    <div class="code-container">
+                        <div class="line-numbers" id="line-numbers"></div>
+                        <pre><code class="language-csharp" id="code-content">using System;
+
+namespace StudentScoreProgram
+{
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            // Variables
+            int studentCount = 0;
+            int sum = 0;
+
+            // Header
+            try
+            {
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("========================================");
+                Console.WriteLine("  STUDENT SCORE CALCULATOR by Wiqnnc_   ");
+                Console.WriteLine("========================================");
+                Console.ResetColor();
+            }
+            catch { Console.ResetColor(); }
+
+            // Input: Student Count
+            bool countValid = false;
+            while (!countValid)
+            {
+                Console.Write("Enter number of students: ");
+                string countInput = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(countInput))
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Error: input cannot be empty.");
+                    Console.ResetColor();
+                    continue;
+                }
+
+                if (int.TryParse(countInput, out int result))
+                {
+                    if (result <= 0)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: number must be more than 0.");
+                        Console.ResetColor();
+                    }
+                    else
+                    {
+                        studentCount = result;
+                        countValid = true;
+                    }
+                }
+                else
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Error: pls enter a valid number.");
+                    Console.ResetColor();
+                }
+            }
+
+            // Create Array
+            int[] score = new int[studentCount];
+
+            // Input: Scores Loop
+            for (int i = 0; i < score.Length; i++)
+            {
+                bool isValid = false;
+                while (!isValid)
+                {
+                    Console.Write($"Enter the score for student number {i + 1}: ");
+                    string input = Console.ReadLine();
+
+                    if (string.IsNullOrWhiteSpace(input))
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: input cannot be empty.");
+                        Console.ResetColor();
+                        continue;
+                    }
+
+                    if (int.TryParse(input, out int result))
+                    {
+                        if (result < 0)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("Error: score cannot be negative.");
+                            Console.ResetColor();
+                        }
+                        else if (result > 100)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("Error: score cannot be more than 100.");
+                            Console.ResetColor();
+                        }
+                        else
+                        {
+                            score[i] = result;
+                            isValid = true;
+                        }
+                    }
+                    else
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: pls enter a valid number.");
+                        Console.ResetColor();
+                    }
+                }
+            }
+
+            if (score.Length == 0) return;
+
+            // Logic: Min, Max, Sum
+            int max = score[0];
+            int min = score[0];
+
+            for (int i = 0; i < score.Length; i++)
+            {
+                try
+                {
+                    checked { sum += score[i]; }
+                }
+                catch
+                {
+                    Console.WriteLine("Error: Overflow");
+                    sum = 0;
+                }
+
+                if (score[i] > max) max = score[i];
+                if (score[i] < min) min = score[i];
+            }
+
+            // Calc Average
+            double average = (double)sum / score.Length;
+
+            // Output
+            Console.WriteLine("\n----------------------------------------");
+            Console.WriteLine($"Total Sum     = {sum}");
+            Console.WriteLine($"Average Score = {average:F2}");
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"Maximum Score = {max}");
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"Minimum Score = {min}");
+            Console.ResetColor();
+            Console.WriteLine("----------------------------------------");
+
+            Console.WriteLine("\nPress Enter to exit...");
+            Console.ReadLine();
+        }
+    }
+}</code></pre>
+                    </div>
+                </div>
+
+                <div id="tab-step1" class="tab-content">
+                    <div class="explain-list">
+                        <div class="explain-item">
+                            <div class="code-snippet">int studentCount = 0;<br>int sum = 0;</div>
+                            <div class="explanation">ประกาศตัวแปร <strong>studentCount</strong> เอาไว้เก็บจำนวนนักเรียน และ <strong>sum</strong> เอาไว้เก็บผลรวมคะแนน โดยเริ่มที่ 0 ครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">try { ... } catch { ... }</div>
+                            <div class="explanation">ใช้ <strong>Try-Catch</strong> ครอบส่วน Header ไว้ เพื่อป้องกัน Error ถ้า Console เปลี่ยนสีไม่ได้ (เผื่อรันในบางเครื่องครับ)</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">Console.ForegroundColor = ConsoleColor.Cyan;</div>
+                            <div class="explanation">เปลี่ยนสีตัวอักษรเป็น <strong>สีฟ้า (Cyan)</strong> ให้ดูสวยงามเป็นหัวข้อโปรแกรม</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">Console.ResetColor();</div>
+                            <div class="explanation">สำคัญมาก! ใช้เสร็จต้อง <strong>ResetColor</strong> กลับเป็นสีปกติ ไม่งั้นบรรทัดต่อๆ ไปจะเพี้ยนหมดครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-step2" class="tab-content">
+                    <div class="explain-list">
+                        <div class="explain-item">
+                            <div class="code-snippet">while (!countValid) { ... }</div>
+                            <div class="explanation">ใช้ลูป <strong>While</strong> วนถามไปเรื่อยๆ จนกว่า user จะใส่ค่าที่ถูกต้อง (Valid) ถ้าใส่ผิดก็จะวนกลับมาถามใหม่ครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">if (string.IsNullOrWhiteSpace(countInput))</div>
+                            <div class="explanation">เช็คก่อนเลยว่า <strong>"ว่างเปล่า"</strong> รึเปล่า? ถ้าเคาะ Enter มาเฉยๆ เราจะแจ้ง Error ทันที</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">if (int.TryParse(countInput, out int result))</div>
+                            <div class="explanation">คำสั่งพระเอกครับ <strong>TryParse</strong> ลองแปลงข้อความเป็นตัวเลข <br>• ถ้าได้: เก็บลงตัวแปร result<br>• ถ้าไม่ได้: (เช่นพิมพ์ ABC) จะไปเข้าเคส Error ข้างล่าง</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">if (result <= 0)</div>
+                            <div class="explanation">ดักไว้อีกชั้นครับ จำนวนนักเรียนต้องมากกว่า 0 (เป็น -1 หรือ 0 คนไม่ได้)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-step3" class="tab-content">
+                    <div class="explain-list">
+                        <div class="explain-item">
+                            <div class="code-snippet">int[] score = new int[studentCount];</div>
+                            <div class="explanation">สร้าง <strong>Array</strong> ชื่อ score ให้มีขนาดช่องเท่ากับจำนวนนักเรียนที่รับมาเมื่อกี้ครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">for (int i = 0; i < score.Length; i++)</div>
+                            <div class="explanation">ใช้ลูป <strong>For</strong> วนตามจำนวนนักเรียน เพื่อไล่ถามทีละคน (เริ่มจากคนที่ 1, 2, 3...)</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">if (result < 0) ... else if (result > 100)</div>
+                            <div class="explanation">ตรงนี้คือ Logic ตรวจสอบคะแนนครับ <br>• ห้ามติดลบ <br>• ห้ามเกิน 100 <br>ต้องเป๊ะตามความเป็นจริงครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">score[i] = result;</div>
+                            <div class="explanation">ถ้าผ่านทุกเงื่อนไขแล้ว ก็บันทึกคะแนนลงใน Array ช่องที่ <strong>i</strong> ได้เลยครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-step4" class="tab-content">
+                    <div class="explain-list">
+                        <div class="explain-item">
+                            <div class="code-snippet">int max = score[0];<br>int min = score[0];</div>
+                            <div class="explanation">สมมติให้คนแรกเป็นทั้ง <strong>Top</strong> และ <strong>บ๊วย</strong> ไปก่อน แล้วค่อยเอาคนอื่นมาเทียบทีหลังครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">checked { sum += score[i]; }</div>
+                            <div class="explanation">คำสั่ง <strong>checked</strong> เอาไว้กันเลขล้น (Overflow) ครับ เผื่อคะแนนรวมเยอะเกินที่ int จะรับไหว โปรแกรมจะได้แจ้งเตือนแทนที่จะคำนวณผิด</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">if (score[i] > max) max = score[i];</div>
+                            <div class="explanation">ถ้าเจอใครคะแนนเยอะกว่าแชมป์คนปัจจุบัน ก็ให้คนนั้นเป็น <strong>max</strong> คนใหม่แทนครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">double average = (double)sum / score.Length;</div>
+                            <div class="explanation">หาค่าเฉลี่ย ต้องแปลง sum เป็น <strong>double</strong> (ทศนิยม) ก่อนหาร ไม่งั้นผลลัพธ์จะปัดเศษทิ้งครับ</div>
+                        </div>
+                        <div class="explain-item">
+                            <div class="code-snippet">Console.WriteLine($"... {average:F2}");</div>
+                            <div class="explanation">ตอนแสดงผลใช้ <strong>:F2</strong> เพื่อบังคับให้แสดงทศนิยมแค่ 2 ตำแหน่ง สวยงามครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="terminal-pane">
+                <div class="term-header">
+                    <span>Debug Console</span>
+                    <span id="status" style="color: #666">Idle</span>
+                </div>
+                <div class="term-output" id="output">
+                    <div style="color: #666">// Ready to Run...</div>
+                </div>
+                <div class="input-area" id="input-container" style="display:none;">
+                    <span class="prompt">➜</span>
+                    <input type="text" id="term-input" autocomplete="off" enterkeyhint="go">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-container">
+        <div class="pdf-header">
+            <div class="pdf-title">StudentScoreProgram</div>
+            <div style="font-size: 12px; color: #666;">Source Code Export</div>
+        </div>
+        <pre><code class="csharp pdf-code" id="pdf-code-content"></code></pre>
+    </div>
+
+    <script>
+        // --- 1. SETUP UI & TABS ---
+        const codeBlock = document.getElementById('code-content');
+        const rawCode = codeBlock.textContent;
+        hljs.highlightElement(codeBlock);
+
+        // Line Numbers for Full View
+        const lineNumContainer = document.getElementById('line-numbers');
+        const lines = rawCode.split('\n').length;
+        for (let i = 1; i <= lines; i++) {
+            const span = document.createElement('span');
+            span.textContent = i;
+            lineNumContainer.appendChild(span);
+        }
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            // Hide all contents
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            // Deactivate all buttons
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            // Show selected
+            document.getElementById('tab-' + tabId).classList.add('active');
+            // Highlight button
+            event.target.classList.add('active');
+        }
+
+        // --- 2. TERMINAL LOGIC (Fixed) ---
+        const outputDiv = document.getElementById('output');
+        const inputContainer = document.getElementById('input-container');
+        const inputField = document.getElementById('term-input');
+        const statusLabel = document.getElementById('status');
+        let inputResolver = null;
+        let lastOutputState = 'closed';
+
+        function consoleWriteLine(text, colorClass = '') {
+            const div = document.createElement('div');
+            div.className = `log-line ${colorClass}`;
+            div.textContent = text;
+            outputDiv.appendChild(div);
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+            lastOutputState = 'closed';
+        }
+
+        function consoleWrite(text, colorClass = '') {
+            const span = document.createElement('span');
+            span.className = colorClass;
+            span.textContent = text;
+            if (lastOutputState === 'open') {
+                outputDiv.lastElementChild.appendChild(span);
+            } else {
+                const div = document.createElement('div');
+                div.className = `log-line`;
+                div.appendChild(span);
+                outputDiv.appendChild(div);
+            }
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+            lastOutputState = 'open';
+        }
+
+        async function consoleReadLine() {
+            inputContainer.style.display = 'flex';
+            inputField.value = '';
+            inputField.focus();
+            setTimeout(() => inputField.scrollIntoView({behavior: "smooth"}), 100);
+            return new Promise(resolve => { inputResolver = resolve; });
+        }
+
+        inputField.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const val = inputField.value;
+                inputContainer.style.display = 'none';
+                
+                if (lastOutputState === 'open') {
+                     const span = document.createElement('span');
+                     span.textContent = val;
+                     span.style.color = "#fff";
+                     outputDiv.lastElementChild.appendChild(span);
+                } else {
+                     const div = document.createElement('div');
+                     div.textContent = val;
+                     div.style.color = "#fff";
+                     outputDiv.appendChild(div);
+                }
+                lastOutputState = 'closed';
+                if (inputResolver) inputResolver(val);
+            }
+        });
+
+        // --- 3. C# SIMULATION ---
+        async function runProgram() {
+            outputDiv.innerHTML = '';
+            lastOutputState = 'closed';
+            statusLabel.textContent = "Running...";
+            statusLabel.style.color = "#30d158";
+
+            // Variables
+            let studentCount = 0;
+            let sum = 0;
+
+            // Header
+            try {
+                consoleWriteLine("========================================", "c-cyan");
+                consoleWriteLine("  STUDENT SCORE CALCULATOR by Wiqnnc_   ", "c-cyan");
+                consoleWriteLine("========================================", "c-cyan");
+            } catch(e) {}
+
+            // Input: Student Count
+            let countValid = false;
+            while (!countValid) {
+                consoleWrite("Enter number of students: ");
+                let countInput = await consoleReadLine();
+
+                if (!countInput || countInput.trim() === "") {
+                    consoleWriteLine("Error: input cannot be empty.", "c-red");
+                    continue;
+                }
+
+                let result = Number(countInput);
+                if (Number.isInteger(result) && /^-?\d+$/.test(countInput.trim())) {
+                    if (result <= 0) {
+                        consoleWriteLine("Error: number must be more than 0.", "c-red");
+                    } else {
+                        studentCount = result;
+                        countValid = true;
+                    }
+                } else {
+                    consoleWriteLine("Error: pls enter a valid number.", "c-red");
+                }
+            }
+
+            let score = new Array(studentCount);
+
+            // Input: Scores
+            for (let i = 0; i < score.length; i++) {
+                let isValid = false;
+                while (!isValid) {
+                    consoleWrite(`Enter the score for student number ${i + 1}: `);
+                    let input = await consoleReadLine();
+
+                    if (!input || input.trim() === "") {
+                        consoleWriteLine("Error: input cannot be empty.", "c-red");
+                        continue;
+                    }
+
+                    let result = Number(input);
+                    if (Number.isInteger(result) && /^-?\d+$/.test(input.trim())) {
+                        if (result < 0) {
+                            consoleWriteLine("Error: score cannot be negative.", "c-red");
+                        } else if (result > 100) {
+                            consoleWriteLine("Error: score cannot be more than 100.", "c-red");
+                        } else {
+                            score[i] = result;
+                            isValid = true;
+                        }
+                    } else {
+                        consoleWriteLine("Error: pls enter a valid number.", "c-red");
+                    }
+                }
+            }
+
+            if (score.length === 0) {
+                consoleWriteLine("Press Enter to exit...");
+                await consoleReadLine();
+                return;
+            }
+
+            // Logic
+            let max = score[0];
+            let min = score[0];
+
+            for (let i = 0; i < score.length; i++) {
+                sum += score[i];
+                if (score[i] > max) max = score[i];
+                if (score[i] < min) min = score[i];
+            }
+
+            let average = sum / score.length;
+
+            // Output
+            consoleWriteLine("\n----------------------------------------");
+            consoleWriteLine(`Total Sum     = ${sum}`);
+            consoleWriteLine(`Average Score = ${average.toFixed(2)}`);
+            consoleWriteLine(`Maximum Score = ${max}`, "c-green");
+            consoleWriteLine(`Minimum Score = ${min}`, "c-yellow");
+            consoleWriteLine("----------------------------------------");
+
+            consoleWriteLine("\nPress Enter to exit...");
+            await consoleReadLine();
+            
+            statusLabel.textContent = "Finished";
+            statusLabel.style.color = "#666";
+            consoleWriteLine("[Program Finished]");
+        }
+
+        // --- 4. PDF EXPORT ---
+        function exportPDF() {
+            const pdfContainer = document.getElementById('pdf-container');
+            const pdfCode = document.getElementById('pdf-code-content');
+            
+            pdfCode.textContent = rawCode;
+            pdfCode.removeAttribute('data-highlighted');
+            hljs.highlightElement(pdfCode);
+
+            const opt = {
+                margin:       0.5,
+                filename:     'StudentScore_Presentation.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, scrollX: 0, scrollY: 0 },
+                jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(pdfContainer).save();
+        }
+    </script>
+</body>
+</html>
