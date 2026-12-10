@@ -252,6 +252,19 @@
         .pdf-header { border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
         .pdf-title { font-size: 20px; font-weight: bold; font-family: var(--font-ui); color: #000; }
         .pdf-code { font-size: 10px; white-space: pre-wrap; color: #333; }
+
+        :where(button,input):focus-visible { outline: 2px solid #8dc5ff; outline-offset: 3px; }
+        .btn-run:disabled { opacity:.55; cursor:default; }
+        @media (max-width:767px) {
+          body { height:100dvh; }
+          .mac-window { width:100%; height:100dvh; border-radius:0; }
+          .workspace { min-height:0; min-width:0; flex-direction:column; }
+          .editor-pane,.terminal-pane { min-width:0; width:100%; }
+          .editor-pane { flex:1 1 55%; min-height:0; }
+          .terminal-pane { flex:1 1 45%; min-height:0; border-left:none; border-top:1px solid #30363d; }
+          .btn { min-height:42px; }
+        }
+
     </style>
 </head>
 <body>
@@ -531,12 +544,12 @@ namespace StudentScoreProgram
                     <span>Debug Console</span>
                     <span id="status" style="color: #666">Idle</span>
                 </div>
-                <div class="term-output" id="output">
+                <div class="term-output" id="output" role="log" aria-label="Program output">
                     <div style="color: #666">// Ready to Run...</div>
                 </div>
                 <div class="input-area" id="input-container" style="display:none;">
                     <span class="prompt">➜</span>
-                    <input type="text" id="term-input" autocomplete="off" enterkeyhint="go">
+                    <input type="text" id="term-input" aria-label="Terminal input" inputmode="numeric" autocomplete="off" enterkeyhint="go">
                 </div>
             </div>
         </div>
@@ -554,7 +567,7 @@ namespace StudentScoreProgram
         // --- 1. SETUP UI & TABS ---
         const codeBlock = document.getElementById('code-content');
         const rawCode = codeBlock.textContent;
-        hljs.highlightElement(codeBlock);
+        window.hljs?.highlightElement(codeBlock);
 
         // Line Numbers for Full View
         const lineNumContainer = document.getElementById('line-numbers');
@@ -642,6 +655,10 @@ namespace StudentScoreProgram
 
         // --- 3. C# SIMULATION ---
         async function runProgram() {
+            const runButton = document.querySelector('.btn-run');
+            if (runButton.disabled) return;
+            runButton.disabled = true;
+            try {
             outputDiv.innerHTML = '';
             lastOutputState = 'closed';
             statusLabel.textContent = "Running...";
@@ -670,9 +687,11 @@ namespace StudentScoreProgram
                 }
 
                 let result = Number(countInput);
-                if (Number.isInteger(result) && /^-?\d+$/.test(countInput.trim())) {
+                if (Number.isSafeInteger(result) && /^[+-]?\d+$/.test(countInput.trim())) {
                     if (result <= 0) {
                         consoleWriteLine("Error: number must be more than 0.", "c-red");
+                    } else if (result > 1000) {
+                        consoleWriteLine("Error: this browser demo supports up to 1,000 students.", "c-red");
                     } else {
                         studentCount = result;
                         countValid = true;
@@ -744,16 +763,25 @@ namespace StudentScoreProgram
             statusLabel.textContent = "Finished";
             statusLabel.style.color = "#666";
             consoleWriteLine("[Program Finished]");
+            } catch {
+                statusLabel.textContent = "Could not finish";
+            } finally {
+                runButton.disabled = false;
+            }
         }
 
         // --- 4. PDF EXPORT ---
         function exportPDF() {
+            if (typeof window.html2pdf !== 'function') {
+                statusLabel.textContent = "PDF export needs an internet connection.";
+                return;
+            }
             const pdfContainer = document.getElementById('pdf-container');
             const pdfCode = document.getElementById('pdf-code-content');
             
             pdfCode.textContent = rawCode;
             pdfCode.removeAttribute('data-highlighted');
-            hljs.highlightElement(pdfCode);
+            window.hljs?.highlightElement(pdfCode);
 
             const opt = {
                 margin:       0.5,
