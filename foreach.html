@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student score · foreach | C# lessons</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+
+    <link rel="stylesheet" href="./lesson.css">
+</head>
+<body data-method="foreach">
+
+    <div class="mac-window">
+        <header class="lesson-header">
+            <div><p class="lesson-kicker">C# · Arrays &amp; Loops</p><h1>Student score</h1></div>
+            <nav class="lesson-switch" aria-label="Iteration method">
+                <a href="./">for</a>
+                <a href="./foreach.html" aria-current="page">foreach</a>
+            </nav>
+            <p class="lesson-caption">Value-based iteration · อ่านค่าทีละสมาชิกของอาร์เรย์</p>
+        </header>
+        <div class="title-bar">
+            <div class="title-text">StudentScoreProgram.cs</div>
+            <div class="actions">
+                <button class="btn btn-pdf" type="button">Export PDF</button>
+                <button class="btn btn-run" type="button">Run code</button>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="editor-pane">
+                <div class="tabs-nav">
+                    <button class="tab-btn active" type="button" data-tab="full" aria-controls="tab-full" aria-pressed="true">Full Code</button>
+                    <button class="tab-btn" type="button" data-tab="step1" aria-controls="tab-step1" aria-pressed="false">1. Setup</button>
+                    <button class="tab-btn" type="button" data-tab="step2" aria-controls="tab-step2" aria-pressed="false">2. Input</button>
+                    <button class="tab-btn" type="button" data-tab="step3" aria-controls="tab-step3" aria-pressed="false">3. Logic (Foreach)</button>
+                </div>
+
+                <div id="tab-full" class="tab-content active">
+                    <div class="code-container">
+                        <div class="line-numbers" id="line-numbers"></div>
+                        <pre><code class="language-csharp" id="code-content">using System;
+
+namespace StudentScoreProgram
+{
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            // var setup
+            int studentCount = 0;
+            int sum = 0;
+
+            // header stuff
+            try {
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine("========================================");
+                Console.WriteLine("  STUDENT SCORE CALCULATOR by Wiqnnc_   ");
+                Console.WriteLine("========================================");
+                Console.ResetColor();
+            }
+            catch { Console.ResetColor(); }
+
+            // Step1.. get the num of students
+            bool countValid = false;
+            while (!countValid)
+            {
+                Console.Write("Enter number of students: ");
+                string countInput = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(countInput)) {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Error: input cannot be empty.");
+                    Console.ResetColor();
+                    continue;
+                }
+
+                if (int.TryParse(countInput, out int result))
+                {
+                    if (result <= 0) {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: number must be more than 0.");
+                        Console.ResetColor();
+                    }
+                    else {
+                        studentCount = result;
+                        countValid = true;
+                    }
+                }
+                else {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Error: pls enter a valid number."); 
+                    Console.ResetColor();
+                }
+            }
+
+            // make the array
+            int[] score = new int[studentCount];
+
+            // Step2 Input scores    keep 'for' loop here bc i need the index numbeer
+            for (int i = 0; i < score.Length; i++)
+            {
+                bool isValid = false;
+                while (!isValid)
+                {
+                    // showing i+1 so it looks normal to user
+                    Console.Write($"Enter the score for student number {i + 1}: ");
+                    string input = Console.ReadLine();
+
+                    if (string.IsNullOrWhiteSpace(input))
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: input cannot be empty.");
+                        Console.ResetColor();
+                        continue;
+                    }
+
+                    if (int.TryParse(input, out int result))
+                    {
+                        if (result < 0) {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("Error: score cannot be negative.");
+                            Console.ResetColor();
+                        }
+                        else if (result > 100) {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("Error: score cannot be more than 100.");
+                            Console.ResetColor();
+                        }
+                        else {
+                            score[i] = result;
+                            isValid = true;
+                        }
+                    }
+                    else {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Error: pls enter a valid number.");
+                        Console.ResetColor();
+                    }
+                }
+            }
+
+            if (score.Length == 0) return;
+
+            // set defaults for min/max
+            int max = score[0];
+            int min = score[0];
+
+            // Step3 Cal change to FOREACH LOOPss
+
+            // use foreach to read data one byy one
+            
+            foreach (int s in score) 
+            {
+                // add to sum
+                try {
+                    checked { sum += s; }
+                }
+                catch {
+                    Console.WriteLine("Error: Overflow");
+                    sum = 0;
+                }
+
+                // check for max
+                if (s > max) max = s;
+                
+                // check for min
+                if (s < min) min = s;
+            }
+
+            // calc average
+            double avarage = (double)sum / score.Length;
+
+            // show results
+            Console.WriteLine("\n----------------------------------------");
+            Console.WriteLine($"Total Sum     = {sum}");
+            Console.WriteLine($"Average Score = {avarage:F2}");
+            
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"Maximum Score = {max}");
+            
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"Minimum Score = {min}");
+            
+            Console.ResetColor();
+            Console.WriteLine("----------------------------------------");
+
+            Console.WriteLine("\nPress Enter to exit...");
+            Console.ReadLine();
+        }
+    }
+}</code></pre>
+                    </div>
+                </div>
+
+                <div id="tab-step1" class="tab-content">
+                    <div class="explain-scroll">
+                        <div class="explain-item">
+                            <span class="badge bg-blue">Variables</span>
+                            <div class="code-snippet">int studentCount = 0;<br>int sum = 0;</div>
+                            <div class="explanation">ประกาศตัวแปร <strong>sum</strong> ไว้เก็บผลรวม โดยเริ่มค่าที่ 0 ก่อนครับ เดี๋ยวเราจะเอามาบวกเพิ่มตอนใช้ Loop</div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="badge bg-green">Styling</span>
+                            <div class="code-snippet">Console.ForegroundColor = ConsoleColor.Cyan;</div>
+                            <div class="explanation">เปลี่ยนสีตัวอักษรเป็น <strong>Cyan (สีฟ้า)</strong> เพื่อความสวยงาม และต้องใช้ <code>try-catch</code> กันไว้เผื่อบางเครื่องไม่รองรับคำสั่งเปลี่ยนสีครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-step2" class="tab-content">
+                    <div class="explain-scroll">
+                        <div class="explain-item">
+                            <span class="badge bg-blue">Input Validation</span>
+                            <div class="code-snippet">while (!countValid) { ... }</div>
+                            <div class="explanation">ใช้ <strong>While Loop</strong> วนถาม user ไปเรื่อยๆ จนกว่าจะใส่เลขที่ถูกต้อง (Valid) ถ้าใส่ตัวอักษรมา หรือใส่ 0 โปรแกรมจะแจ้ง Error แล้ววนถามใหม่</div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="badge bg-blue">Array Creation</span>
+                            <div class="code-snippet">int[] score = new int[studentCount];</div>
+                            <div class="explanation">สร้าง <strong>Array</strong> ขนาดเท่ากับจำนวนนักเรียนที่รับมา เพื่อเตรียมช่องว่างไว้เก็บคะแนนของทุกคน</div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="badge bg-green">Why For Loop?</span>
+                            <div class="code-snippet">for (int i = 0; i < score.Length; i++)</div>
+                            <div class="explanation">ตรงนี้ยังใช้ <strong>For Loop</strong> แบบปกติ เพราะเราต้องการตัวแปร <code>i</code> เอาไปแสดงผลว่า "Student Number 1, 2, 3..." ให้ user เห็นครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-step3" class="tab-content">
+                    <div class="explain-scroll">
+                        <div class="explain-item">
+                            <span class="badge bg-blue">Foreach Loop</span>
+                            <div class="code-snippet">foreach (int s in score)</div>
+                            <div class="explanation"><strong>*ไฮไลท์ของงานนี้*</strong> เราเปลี่ยนมาใช้ <code>foreach</code> เพื่อดึงคะแนนทีละตัว (ตั้งชื่อว่า <code>s</code>) ออกมาจาก Array ครับ วิธีนี้เขียนสั้นกว่าและอ่านง่ายกว่า for loop แบบเดิม</div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="badge bg-green">Logic</span>
+                            <div class="code-snippet">sum += s;</div>
+                            <div class="explanation">เอาคะแนน <code>s</code> ที่ดึงมาได้ ไปบวกเพิ่มใน <code>sum</code> ทันที และเอาไปเทียบหา Min/Max ในรอบเดียวกันเลย</div>
+                        </div>
+                        <div class="explain-item">
+                            <span class="badge bg-green">Average</span>
+                            <div class="code-snippet">double avarage = (double)sum / score.Length;</div>
+                            <div class="explanation">ตอนหาค่าเฉลี่ย ต้องแปลง sum เป็น <strong>double</strong> (ทศนิยม) ก่อนหาร ไม่งั้นผลลัพธ์จะโดนปัดเศษทิ้งครับ</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="terminal-pane">
+                <div class="term-header">
+                    <span>Debug Console</span>
+                    <span id="status" role="status">Ready</span>
+                </div>
+                <div class="term-output" id="output" role="log" aria-label="Program output">
+                    <div class="log-line c-gray">// Click 'Run Code' to start...</div>
+                </div>
+                <div class="input-area" id="input-container" style="display:none;">
+                    <span class="prompt">➜</span>
+                    <input type="text" id="term-input" aria-label="Terminal input" inputmode="numeric" autocomplete="off" spellcheck="false">
+                    <button class="submit-input" type="button">Enter</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-container" aria-hidden="true">
+        <div class="pdf-header"><div class="pdf-title">StudentScoreProgram.cs · foreach</div><div style="font-size:12px;color:#555;">C# source code</div></div>
+        <pre><code id="pdf-code-content"></code></pre>
+    </div>
+    <script src="./score-core.js"></script>
+    <script src="./lesson.js"></script>
+</body>
+</html>
