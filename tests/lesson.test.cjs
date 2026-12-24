@@ -7,15 +7,15 @@ class Element {
     focus(){ this.focused=true }
     replaceChildren(){this.children=[]}
 }
-function setup(method) {
-    const code=new Element('code-content'); code.textContent='using System;\nnamespace StudentScoreProgram';
+function setup(method, JsPDF, source) {
+    const code=new Element('code-content'); code.textContent=source||'using System;\nnamespace StudentScoreProgram';
     const el=Object.fromEntries(['output','line-numbers','input-container','term-input','status','run','export','submit','pdf-code-content','pdf-container'].map(id=>[id,new Element(id)]));
     el['code-content']=code;
     const tabs=['full','step1'].map(id=>{const e=new Element();e.dataset.tab=id;return e;});
     const panels=['full','step1'].map(id=>new Element('tab-'+id));
     const selectors={'.btn-run':'run','.btn-pdf':'export','.submit-input':'submit'};
     const document={body:{dataset:{method}},querySelector:s=>el[selectors[s]||s.slice(1)],querySelectorAll:s=>s==='.tab-btn'?tabs:panels,createElement:()=>new Element()};
-    let prints=0;const window={ScoreLessonCore:core,print:()=>{prints++}};
+    let prints=0;const window={ScoreLessonCore:core,jspdf:JsPDF?{jsPDF:JsPDF}:undefined,print:()=>{prints++}};
     vm.runInNewContext(fs.readFileSync('lesson.js','utf8'),{window,document});
     return {el,tabs,panels,prints:()=>prints};
 }
@@ -37,4 +37,23 @@ for(const method of ['for','foreach']) test('shared UI controller exercises actu
     assert.equal(el['input-container'].style.display,'none');
     await el.export.handlers.click();assert.equal(prints(),1);
     assert.equal(el['pdf-code-content'].textContent,el['code-content'].textContent);
+});
+
+test('PDF exports entire source as selectable text across pages',()=>{
+    let instance;
+    class PDF {
+        constructor(){instance=this;this.lines=[];this.pages=1;this.internal={pageSize:{getWidth:()=>210,getHeight:()=>297}};}
+        setFont(){} setFontSize(){} setTextColor(){} setDrawColor(){} line(){}
+        splitTextToSize(text){return [text]}
+        text(text){this.lines.push(text)}
+        addPage(){this.pages++}
+        save(name){this.name=name}
+    }
+    const source=Array.from({length:150},(_,i)=>'Code line '+i).join('\n');
+    const {el,prints}=setup('foreach',PDF,source);
+    el.export.handlers.click();
+    assert.equal(prints(),0);
+    assert.equal(instance.name,'StudentScore_foreach.pdf');
+    assert.ok(instance.pages>=3);
+    assert.deepEqual(instance.lines.filter(x=>x.startsWith('Code line ')),source.split('\n'));
 });

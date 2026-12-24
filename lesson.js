@@ -110,24 +110,55 @@
         }
     }
     runButton.addEventListener('click', run);
-    async function exportPDF() {
+    function exportPDF() {
         const pdfCode = document.querySelector('#pdf-code-content');
-        const pdfContainer = document.querySelector('#pdf-container');
         pdfCode.textContent = rawCode;
-        if (typeof window.html2pdf !== 'function') {
+        const JsPDF = window.jspdf?.jsPDF;
+        if (typeof JsPDF !== 'function') {
             window.print();
             return;
         }
         exportButton.disabled = true;
         try {
-            const options = {
-                margin: 0.4, filename: 'StudentScore_' + method + '.pdf',
-                image: { type:'jpeg', quality:.98 },
-                html2canvas: { scale:2, scrollX:0, scrollY:0, windowWidth:760 },
-                jsPDF: { unit:'in', format:'a4', orientation:'portrait' },
-                pagebreak: { mode:['css','legacy'] }
-            };
-            await window.html2pdf().set(options).from(pdfContainer).save();
+            const pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+            const margin = 15;
+            const width = pdf.internal.pageSize.getWidth() - 2 * margin;
+            const bottom = pdf.internal.pageSize.getHeight() - margin;
+            let pageNumber = 1;
+            let y;
+            function startPage() {
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(14);
+                pdf.setTextColor(20, 24, 29);
+                pdf.text('StudentScoreProgram.cs', margin, 16);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(9);
+                pdf.setTextColor(85, 95, 108);
+                pdf.text(method + ' iteration', margin, 22);
+                pdf.text('Page ' + pageNumber, margin, bottom + 5);
+                pdf.setDrawColor(205, 213, 222);
+                pdf.line(margin, 26, margin + width, 26);
+                pdf.setFont('courier', 'normal');
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(25, 28, 32);
+                y = 32;
+            }
+            startPage();
+            for (const sourceLine of rawCode.split('\n')) {
+                // PDF source is selectable text. Wrap only to fit the page;
+                // never replace, truncate or rasterize the listing.
+                const parts = pdf.splitTextToSize(sourceLine || ' ', width);
+                for (const part of parts) {
+                    if (y > bottom - 4) {
+                        pdf.addPage();
+                        pageNumber++;
+                        startPage();
+                    }
+                    pdf.text(part, margin, y);
+                    y += 4;
+                }
+            }
+            pdf.save('StudentScore_' + method + '.pdf');
         } catch {
             window.print();
         } finally {
